@@ -1,0 +1,41 @@
+services:
+  mariadb:
+    image: mariadb:latest
+    container_name: net_restapi_subscriptions_mariadb_container
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: cortadas-veinticinco
+      MYSQL_DATABASE: net_restapi_subscriptions_db
+      MYSQL_USER: administrator
+      MYSQL_PASSWORD: 12345
+    networks:
+      - net_restapi_subscriptions_network
+    ports:
+      - "3306:3306"
+  
+  debian:
+    build: .
+    container_name: net_restapi_subscriptions_debian_container
+    tty: true
+    stdin_open: true
+    networks:
+      - net_restapi_subscriptions_network
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dev:/opt/core
+    command: "bash"
+
+  redis:
+    image: redis:latest
+    container_name: net_restapi_subscriptions_redis_container
+    restart: unless-stopped
+    networks:
+      - net_restapi_subscriptions_network
+    ports:
+      - "6379:6379"
+    command: redis-server --requirepass 12345
+
+networks:
+  net_restapi_subscriptions_network:
+    driver: bridge

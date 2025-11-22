@@ -1,0 +1,6 @@
+@NetRestApiSubscriptions_HostAddress = http://localhost:5001
+
+GET {{NetRestApiSubscriptions_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

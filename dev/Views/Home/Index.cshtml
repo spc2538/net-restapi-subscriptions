@@ -1,0 +1,192 @@
+@{
+    ViewData["Title"] = "Login Page";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>@ViewData["Title"]</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f5f5f5;
+        }
+
+        form, #userPanel {
+            background: white;
+            padding: 2rem;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            width: 320px;
+            display: none;
+        }
+
+        input {
+            width: 100%;
+            padding: 0.5rem;
+            margin: 0.5rem 0;
+        }
+
+        button {
+            width: 100%;
+            padding: 0.7rem;
+            background-color: #0078D7;
+            border: none;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #005EA6;
+        }
+
+        #result {
+            margin-top: 1rem;
+            font-size: 0.9rem;
+        }
+
+        #userData {
+            text-align: left;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <form id="loginForm">
+        <h2>Login Test</h2>
+        <input type="email" id="email" placeholder="Email" required />
+        <input type="password" id="password" placeholder="Password" required />
+        <button type="submit">Login</button>
+        <div id="result"></div>
+    </form>
+
+    <div id="userPanel">
+        <h2>Welcome</h2>
+        <div id="userData"></div>
+
+        <hr>
+        <h3>Available Plans</h3>
+        <div id="plans"></div>
+        <hr>
+        <button id="logoutBtn">Logout</button>
+    </div>
+
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        const userPanel = document.getElementById('userPanel');
+        const result = document.getElementById('result');
+        const userData = document.getElementById('userData');
+        const logoutBtn = document.getElementById('logoutBtn');
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const token = localStorage.getItem('accessToken');
+            if (token) {
+                await showUserPanel();
+            } else {
+                loginForm.style.display = 'block';
+            }
+        });
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            result.textContent = "Logging in...";
+
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            try {
+                const response = await fetch('/api/Auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    localStorage.setItem('accessToken', data.accessToken);
+                    localStorage.setItem('refreshToken', data.refreshToken);
+                    await showUserPanel();
+                } else {
+                    result.style.color = "red";
+                    result.textContent = (data.message || "Invalid credentials");
+                }
+            } catch (err) {
+                result.style.color = "red";
+                result.textContent = "Error: " + err.message;
+            }
+        });
+
+        async function showUserPanel() {
+            const token = localStorage.getItem('accessToken');
+            try {
+                const response = await fetch('/api/Auth/me', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                const data = await response.json();
+
+                if (!response.ok) throw new Error(data.message || "Failed to get user info");
+
+                userData.innerHTML = `
+                    <strong>ID:</strong> ${data.id || 'N/A'}<br>
+                    <strong>Email:</strong> ${data.email || 'N/A'}<br>
+                    <strong>Full Name:</strong> ${data.fullName || 'N/A'}<br>
+                    <strong>Roles:</strong> ${(data.roles || []).join(', ') || 'None'}
+                `;
+
+                loginForm.style.display = 'none';
+                userPanel.style.display = 'block';
+            } catch (err) {
+                console.error(err);
+                localStorage.removeItem('accessToken');
+                localStorage.removeItem('refreshToken');
+                loginForm.style.display = 'block';
+                userPanel.style.display = 'none';
+            }
+        }
+
+        logoutBtn.addEventListener('click', () => {
+            localStorage.removeItem('accessToken');
+            localStorage.removeItem('refreshToken');
+            userPanel.style.display = 'none';
+            loginForm.style.display = 'block';
+        });
+
+        async function loadPlans() {
+            const res = await fetch('/api/subscription/plans');
+            const plans = await res.json();
+
+            const container = document.getElementById('plans');
+            container.innerHTML = plans.map(p => `
+                <div style="margin-bottom:1em">
+                    <strong>${p.name}</strong><br>
+                    $${p.monthlyPrice}/month<br>
+                    <button onclick="buy(${p.id})">Buy</button>
+                </div>
+            `).join('');
+        }
+
+        async function buy(planId) {
+            const token = localStorage.getItem('accessToken');
+            const res = await fetch('/api/subscription/create-checkout-session', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(planId)
+            });
+            const data = await res.json();
+            if (data.url) window.location.href = data.url;
+        }
+
+        loadPlans();
+
+    </script>
+</body>
+</html>

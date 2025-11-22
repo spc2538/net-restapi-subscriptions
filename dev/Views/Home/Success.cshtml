@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Payment Successful</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding-top: 100px;
+      background-color: #f8f9fa;
+    }
+    h1 {
+      color: #28a745;
+    }
+    .details {
+      margin-top: 20px;
+      display: inline-block;
+      background: #fff;
+      padding: 20px 40px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      text-align: left;
+    }
+    .details p {
+      margin: 8px 0;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Payment Successful!</h1>
+  <p>Thank you for your purchase.</p>
+
+  <div id="paymentDetails" class="details" style="display:none;">
+    <h2>Payment Details</h2>
+    <p><strong>Email:</strong> <span id="email"></span></p>
+    <p><strong>Amount Paid:</strong> <span id="amount"></span></p>
+    <p><strong>Currency:</strong> <span id="currency"></span></p>
+    <p><strong>Message:</strong> <span id="message"></span></p>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get("session_id");
+
+    async function verifyPayment() {
+      if (!sessionId) {
+        document.body.innerHTML = "<h2>Missing session ID in the URL.</h2>";
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/subscription/verify-session?session_id=${sessionId}`);
+        const data = await res.json();
+
+        if (data.success) {
+          document.getElementById('paymentDetails').style.display = 'block';
+          document.getElementById('email').textContent = data.customerEmail;
+          document.getElementById('amount').textContent = (data.amountTotal / 100).toFixed(2); // convert cents to currency
+          document.getElementById('currency').textContent = data.currency.toUpperCase();
+          document.getElementById('message').textContent = data.message;
+        } else {
+          document.body.innerHTML += `<h2>️${data.message}</h2>`;
+        }
+      } catch (err) {
+        document.body.innerHTML += `<h2>Error verifying payment: ${err.message}</h2>`;
+      }
+    }
+
+    verifyPayment();
+  </script>
+</body>
+</html>
